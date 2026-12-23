@@ -1,0 +1,10 @@
+@NAME@
+
+1. "@NAME@" auf den Ordner "Applications" ziehen und dort öffnen.
+2. Die App ist nicht von Apple beglaubigt. macOS blockiert deshalb den ersten Start:
+   Systemeinstellungen, Datenschutz & Sicherheit, ganz unten "Dennoch öffnen".
+3. Die Frage nach Bluetooth mit "Erlauben" beantworten.
+
+English: Drag the app to Applications and open it. The app is not notarized, so
+macOS blocks the first start: System Settings, Privacy & Security, "Open Anyway".
+Then allow Bluetooth access.
