@@ -2,6 +2,7 @@
 
 ## 0.1.1
 
+- Neues App-Icon: ein Frosch mit Messkurven in den Augen
 - Die App erkennt, wenn macOS Abfragen an den Controller annimmt, aber keinen Wert liefert, und nennt den Grund bei AFH-Karte, RSSI, Link Quality und Sendeleistung
 - Befehle an den Controller, die macOS nicht mehr beantwortet, sendet die App nicht mehr und meldet das, statt Erfolg anzuzeigen
 - Leere Antworten erscheinen auch beim Controller dieses Macs nicht mehr als Werte
