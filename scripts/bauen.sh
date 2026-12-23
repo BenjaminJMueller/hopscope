@@ -67,7 +67,14 @@ STAGE="$(mktemp -d)"
 ditto "$APP" "$STAGE/$NAME.app"
 ln -s /Applications "$STAGE/Applications"
 fill packaging/DMG-LIESMICH.txt > "$STAGE/Bitte zuerst lesen.txt"
-hdiutil create -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+# hdiutil liefert auf ausgelasteten Rechnern gelegentlich ein unvollständiges Abbild. Dann neu erzeugen.
+for attempt in 1 2 3 4; do
+  [ "$attempt" -lt 4 ] || { echo "DMG ließ sich nicht erzeugen"; exit 1; }
+  rm -f "$DMG"
+  if hdiutil create -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG" && sync && hdiutil verify "$DMG" >/dev/null; then break; fi
+  ls -l "$DMG" || true
+  echo "Versuch $attempt fehlgeschlagen"
+  sleep 5
+done
 rm -rf "$STAGE"
-hdiutil verify "$DMG" >/dev/null
 echo "Fertig: $DMG ($(du -h "$DMG" | cut -f1))"
