@@ -14,7 +14,9 @@ final class HCI {
     struct Failure: Error, CustomStringConvertible {
         let method: String
         let code: Int32?
+        var isHollow = false
         var description: String {
+            if isHollow { return tr("macOS nimmt den Befehl an, liefert aber kein Ergebnis. Die App sendet ihn deshalb nicht.") }
             guard let code else { return tr("Dieses macOS kennt den Aufruf nicht: %@", method) }
             return String(format: "%@: 0x%08X", method, UInt32(bitPattern: code))
         }
@@ -27,6 +29,18 @@ final class HCI {
     private var slow: Set<String> = []
 
     private var controller: IOBluetoothHostController? { IOBluetoothHostController.default() }
+
+    /// macOS 26.2 beantwortet diese Aufrufe mit „Erfolg“, auch für eine Verbindung, die es nicht gibt, und liefert keinen
+    /// Wert. Dann sagt „Erfolg“ nichts aus, und Befehle zum Ändern wären wirkungslos.
+    static let inventedHandle: UInt16 = 0x0EFE
+    private(set) lazy var isHollow: Bool = {
+        let answer = rawByte("BluetoothHCIRoleDiscovery:outCurrentRole:", Self.inventedHandle)
+        return answer.code == 0 && answer.bytes == nil
+    }()
+
+    private func requireEffect(_ method: String) throws {
+        if isHollow { throw Failure(method: method, code: nil, isHollow: true) }
+    }
 
     func has(_ method: String) -> Bool { controller?.responds(to: NSSelectorFromString(method)) ?? false }
 
@@ -100,6 +114,7 @@ final class HCI {
 
     private func handleWord(_ method: String, _ handle: UInt16) throws -> UInt16 {
         typealias Function = @convention(c) (AnyObject, Selector, UInt16, Pointer16) -> Int32
+        try requireEffect(method)
         var value: UInt16 = 0
         try call(method, as: Function.self) { $0($1, $2, handle, &value) }
         return value
@@ -115,11 +130,13 @@ final class HCI {
 
     func setLinkPolicy(_ handle: UInt16, _ policy: UInt16) throws {
         typealias Function = @convention(c) (AnyObject, Selector, UInt16, UInt16) -> Int32
+        try requireEffect("BluetoothHCIWriteLinkPolicySettings:inLinkPolicySettings:")
         try call("BluetoothHCIWriteLinkPolicySettings:inLinkPolicySettings:", as: Function.self) { $0($1, $2, handle, policy) }
     }
 
     func setPacketTypes(_ handle: UInt16, _ types: UInt16) throws {
         typealias Function = @convention(c) (AnyObject, Selector, UInt16, UInt16, UnsafeMutableRawPointer) -> Int32
+        try requireEffect("BluetoothHCIChangeConnectionPacketType:inPacketType:outConnectionPacketTypeChangedResults:")
         // Ergebnisstruktur: Handle und Pakettypen. Der Puffer ist absichtlich größer.
         var result = [UInt8](repeating: 0, count: 32)
         try call("BluetoothHCIChangeConnectionPacketType:inPacketType:outConnectionPacketTypeChangedResults:", as: Function.self) {
@@ -131,6 +148,7 @@ final class HCI {
         typealias Function = @convention(c) (AnyObject, Selector, UnsafeRawPointer, UInt8, UnsafeMutableRawPointer) -> Int32
         var result = [UInt8](repeating: 0, count: 32)
         let bytes = address.bytes
+        try requireEffect("BluetoothHCISwitchRole:inRole:outRoleChangeResults:")
         try call("BluetoothHCISwitchRole:inRole:outRoleChangeResults:", as: Function.self) {
             $0($1, $2, bytes, toMaster ? 0 : 1, &result)
         }
@@ -138,9 +156,21 @@ final class HCI {
 
     fileprivate func remote(_ method: String, _ handle: UInt16) -> [UInt8]? {
         typealias Function = @convention(c) (AnyObject, Selector, UInt16, UnsafeMutableRawPointer) -> Int32
-        var result = [UInt8](repeating: 0, count: 64)
-        guard (try? call(method, as: Function.self) { $0($1, $2, handle, &result) }) != nil else { return nil }
-        return result
+        return filled(64) { buffer in (try? call(method, as: Function.self) { $0($1, $2, handle, buffer) }) != nil }
+    }
+
+    /// Wie `written` für ganze Puffer. nil, wenn der Aufruf scheitert oder nichts hineinschreibt.
+    private func filled(_ count: Int, _ read: (Pointer8) -> Bool) -> [UInt8]? {
+        for start: UInt8 in [0xA5, 0x5A] {
+            var buffer = [UInt8](repeating: start, count: count)
+            guard buffer.withUnsafeMutableBufferPointer({ read($0.baseAddress!) }) else { return nil }
+            // Unbeschriebene Bytes am Ende sollen nicht als Werte gelten.
+            if let last = buffer.lastIndex(where: { $0 != start }) {
+                for index in buffer.index(after: last) ..< buffer.endIndex { buffer[index] = 0 }
+                return buffer
+            }
+        }
+        return nil
     }
 
     // MARK: Controller
@@ -154,26 +184,26 @@ final class HCI {
         guard (try? call(method, as: Function.self) {
             $0($1, $2, &v.hci, &v.hciRevision, &v.lmp, &v.manufacturer, &v.lmpSubversion)
         }) != nil else { return nil }
-        return v
+        // Nur Nullen heißt: macOS hat nichts eingetragen.
+        return v.lmp == 0 && v.manufacturer == 0 && v.lmpSubversion == 0 ? nil : v
     }
 
     func features() -> [UInt8]? {
         typealias Function = @convention(c) (AnyObject, Selector, Pointer8) -> Int32
-        var bytes = [UInt8](repeating: 0, count: 8)
-        guard (try? call("BluetoothHCIReadLocalSupportedFeatures:", as: Function.self) { $0($1, $2, &bytes) }) != nil else { return nil }
         // Die Struktur BluetoothHCISupportedFeatures speichert das höchste Byte zuerst.
-        return bytes.reversed()
+        return filled(8) { buffer in
+            (try? call("BluetoothHCIReadLocalSupportedFeatures:", as: Function.self) { $0($1, $2, buffer) }) != nil
+        }.flatMap { $0.contains { $0 != 0 } ? $0.reversed() : nil }
     }
 
     private func byte(_ method: String) -> UInt8? {
         typealias Function = @convention(c) (AnyObject, Selector, Pointer8) -> Int32
-        var value: UInt8 = 0
-        guard (try? call(method, as: Function.self) { $0($1, $2, &value) }) != nil else { return nil }
-        return value
+        return written { value in (try? call(method, as: Function.self) { $0($1, $2, &value) }) != nil }
     }
 
     private func setByte(_ method: String, _ value: UInt8) throws {
         typealias Function = @convention(c) (AnyObject, Selector, UInt8) -> Int32
+        try requireEffect(method)
         try call(method, as: Function.self) { $0($1, $2, value) }
     }
 
@@ -182,6 +212,7 @@ final class HCI {
     func inquiryPower() -> Int? { byte("BluetoothHCIReadInquiryResponseTransmitPowerLevel:").map { Int(Int8(bitPattern: $0)) } }
     func setInquiryPower(_ value: Int8) throws {
         typealias Function = @convention(c) (AnyObject, Selector, Int8) -> Int32
+        try requireEffect("BluetoothHCIWriteInquiryTransmitPowerLevel:")
         try call("BluetoothHCIWriteInquiryTransmitPowerLevel:", as: Function.self) { $0($1, $2, value) }
     }
     func simplePairing() -> Bool? { byte("BluetoothHCIReadSimplePairingMode:").map { $0 != 0 } }
@@ -191,10 +222,8 @@ final class HCI {
     func inquiryResponse() -> [UInt8]? {
         typealias Function = @convention(c) (AnyObject, Selector, Pointer8, Pointer8) -> Int32
         var fec: UInt8 = 0
-        var bytes = [UInt8](repeating: 0, count: 240)
         let method = "BluetoothHCIReadExtendedInquiryResponse:outExtendedInquiryResponse:"
-        guard (try? call(method, as: Function.self) { $0($1, $2, &fec, &bytes) }) != nil else { return nil }
-        return bytes
+        return filled(240) { buffer in (try? call(method, as: Function.self) { $0($1, $2, &fec, buffer) }) != nil }
     }
 
     func setPower(_ on: Bool) throws {

@@ -6,8 +6,6 @@ import IOBluetooth
 /// gültigen Verbindungsnummern (Handles) für die AFH-Karte. Der Test liest nur und verändert nichts.
 final class ConnectionTestWindow: ExplorerWindow {
     private static let role = "BluetoothHCIRoleDiscovery:outCurrentRole:"
-    /// Diese Nummer vergibt kein Controller. Meldet macOS dafür Erfolg, sagt Erfolg nichts aus.
-    private static let invented: UInt16 = 0x0EFE
     private static let searched: ClosedRange<UInt16> = 1 ... 0x0200
     private static let timeLimit: TimeInterval = 15
 
@@ -65,9 +63,9 @@ final class ConnectionTestWindow: ExplorerWindow {
         for (index, device) in devices.enumerated() { describe(device, index + 1) }
 
         let hci = HCI.shared
-        add("\n" + tr("Gegenprobe mit erfundener Nummer 0x%04X", Int(Self.invented)))
-        let control = hci.rawByte(Self.role, Self.invented)
-        let controlMap = hci.rawAFHMap(Self.invented)
+        add("\n" + tr("Gegenprobe mit erfundener Nummer 0x%04X", Int(HCI.inventedHandle)))
+        let control = hci.rawByte(Self.role, HCI.inventedHandle)
+        let controlMap = hci.rawAFHMap(HCI.inventedHandle)
         add("  Role: \(control.text)\n  AFH: \(controlMap.text)")
         add("\n" + tr("Suche nach Verbindungsnummern"))
         search(from: Self.searched.lowerBound, control: control.isValue, found: [], until: Date().addingTimeInterval(Self.timeLimit), run)

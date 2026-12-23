@@ -128,8 +128,6 @@ final class HCIDecoderWindow: ExplorerWindow {
 }
 
 /// „RSSI Sweep“: misst die verbundenen Geräte mehrfach.
-/// Heutige Controller lassen das nicht zu. Das Fenster misst deshalb das Signal der
-/// verbundenen Geräte über mehrere Durchgänge.
 final class RSSISweepWindow: ExplorerWindow {
     private let chart = ChartView("Raw RSSI (dBm)", range: -100 ... -20)
     private var status = NSTextField(), maximum = NSTextField(), average = NSTextField(), count = NSTextField()

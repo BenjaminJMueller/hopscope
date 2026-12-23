@@ -7,8 +7,8 @@ Die CI prüft den Kern und die Darstellung mit Beispieldaten. Offen ist, welche 
 | Status | Alle verbundenen Geräte stehen in der Tabelle, rRSSI hat Werte | Geräte vollständig, rRSSI nur bei AirPods (22.12.2026) |
 | Status | Codec und Bitrate erscheinen, während Musik läuft | ok: AAC-ELD, 256 kb/s (22.12.2026) |
 | Verbindungsqualität | Raw RSSI ändert sich, wenn das Gerät weiter weg ist | offen |
-| Verbindungsqualität | Link Quality und Tx Pwr haben Werte | nein: macOS meldet Handle 0, die App zeigt einen Strich. Verbindungstest offen |
-| AFH-Monitor | Grüne und rote Kanäle statt „keine AFH-Karte“ | nein: gleiche Ursache, Verbindungstest offen |
+| Verbindungsqualität | Link Quality und Tx Pwr haben Werte | nein: macOS 26.2 meldet Erfolg, auch für erfundene Verbindungen, aber keinen Wert (23.12.2026) |
+| AFH-Monitor | Grüne und rote Kanäle statt „keine AFH-Karte“ | nein: gleiche Ursache. Auch das Protokoll von bluetoothd nennt keine Kanalkarte (23.12.2026) |
 | Audio-Diagramme | Bitrate und Wiederholungen laufen mit | ok (22.12.2026) |
 | Geräteinformation | Hersteller, Version, Merkmale und Dienste sind gefüllt | Hersteller war falsch („Ericsson“), behoben, Nachtest offen |
 | Low-Energy-Geräte | Suche findet Geräte, Verbinden zeigt Dienste | offen |

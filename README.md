@@ -30,7 +30,7 @@ Native Mac-App, die zeigt, was über Bluetooth passiert: Verbindungen, Signalwer
 - **RSSI Sweep** misst die verbundenen Geräte mehrfach. Einzelne Kanäle abzufragen, bräuchte einen Testmodus des Controllers.
 - **Durchsatz** zeigt den gesendeten Ton. Die Rate anderer Daten nennt macOS nicht, sie steht nur in Mitschnitten.
 - **Audio-Optionen** sind nur noch zu sehen. macOS wählt Codec und Bitrate heute selbst und beachtet diese früheren Einstellungen nicht mehr.
-- **RSSI, Link Quality, Sendeleistung und AFH-Karte** brauchen eine Verbindungsnummer (Handle). Nennt macOS keine gültige, steht dort ein Strich. „Hilfe, Verbindungstest“ zeigt, was der eigene Mac hergibt.
+- **RSSI, Link Quality, Sendeleistung und AFH-Karte** gibt macOS nicht mehr an Apps heraus, geprüft mit macOS 26.2. Dort steht ein Strich. „Hilfe, Verbindungstest“ zeigt, was der eigene Mac hergibt.
 
 Viele Werte kommen aus nicht dokumentierten Schnittstellen von macOS. Fehlt eine, zeigt die App einen Strich oder einen Hinweis. Ein Update von macOS kann das jederzeit ändern.
 
