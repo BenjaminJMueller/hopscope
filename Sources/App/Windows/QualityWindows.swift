@@ -145,6 +145,7 @@ final class AFHCompositeWindow: ExplorerWindow {
     private func refresh() {
         let maps = Monitor.shared.links.compactMap(\.afh)
         map.map = AFHMap.composite(maps)
+        map.note = maps.isEmpty && HCI.shared.isHollow ? Notes.noAFH : ""
         status?.stringValue = afhStatus(maps.count)
     }
 }
@@ -152,7 +153,7 @@ final class AFHCompositeWindow: ExplorerWindow {
 func afhStatus(_ maps: Int) -> String {
     let links = Monitor.shared.links.count
     if links == 0 { return tr("keine Verbindungen") }
-    if maps == 0 { return tr("macOS liefert keine AFH-Karte") }
+    if maps == 0 { return HCI.shared.isHollow ? tr("macOS gibt die AFH-Karte nicht heraus") : tr("macOS liefert keine AFH-Karte") }
     return maps == 1 ? tr("1 Verbindung") : tr("%d Verbindungen", maps)
 }
 

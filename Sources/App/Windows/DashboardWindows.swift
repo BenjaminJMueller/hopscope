@@ -6,13 +6,15 @@ import IOKit
 /// Hinweise, die mehrere Fenster zeigen
 enum Notes {
     static var noDevice: String { tr("Kein Gerät verbunden") }
-    static var notDelivered: String { tr("macOS liefert diesen Wert für die verbundenen Geräte nicht.") }
+    static var withheld: String { tr("macOS gibt diesen Wert nicht mehr an Apps heraus.") }
+    static var notDelivered: String { HCI.shared.isHollow ? withheld : tr("macOS liefert diesen Wert für die verbundenen Geräte nicht.") }
+    static var noAFH: String { tr("Die Kanalkarte kennt nur der Bluetooth-Controller. macOS nimmt die Abfrage an, liefert aber keinen Wert.") }
     static var noAudio: String { SystemFeed.shared.logProblem ?? tr("Es läuft kein Ton über Bluetooth.") }
     static var gone: String { tr("Das gibt es auf heutigem macOS nicht mehr.") }
 
     static func chart(_ metric: Metric) -> String {
         if Monitor.shared.links.isEmpty { return noDevice }
-        return metric == .retransmission || metric == .bitrate ? noAudio : notDelivered
+        return metric == .retransmission || metric == .bitrate ? noAudio : metric == .rawRSSI ? tr("Dieses Signal nennt macOS nur bei Geräten, über die Ton läuft.") : notDelivered
     }
 }
 
